@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>やさしい日本語 通知メーカー</title>
+<style>:root{--bg:#f6f3ee;--ink:#2b2a27;--sub:#6f6a62;--line:#d9d2c6;--acc:#7a8b74;--warn:#b5654a;--card:#fffdf9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Mincho ProN","Yu Mincho",serif;line-height:1.9;-webkit-text-size-adjust:100%}
+.sans,button,input,select,textarea{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
+main{max-width:880px;margin:0 auto;padding:56px 24px 96px}
+h1{font-weight:500;font-size:28px;letter-spacing:.08em;margin:0 0 8px}
+h2{font-weight:500;font-size:19px;letter-spacing:.06em;margin:48px 0 12px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.lead{color:var(--sub);margin:0 0 32px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:22px 24px;margin:16px 0}
+label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
+input,select,textarea{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:3px;background:#fff;color:var(--ink)}
+textarea{min-height:140px;line-height:1.8}
+button{font-size:15px;padding:10px 20px;border:1px solid var(--acc);background:var(--acc);color:#fff;border-radius:3px;cursor:pointer;margin:12px 8px 0 0}
+button.ghost{background:transparent;color:var(--acc)}
+.warn{color:var(--warn)}
+.muted{color:var(--sub);font-size:13px}
+ruby rt{font-size:.55em;color:var(--sub)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+
+.tabs button{background:transparent;color:var(--acc)}
+.tabs button.on{background:var(--acc);color:#fff}
+#out{font-size:20px;line-height:2.1;white-space:pre-wrap}
+mark{background:#f3dfd3;padding:0 2px}
+.hit{margin:6px 0;font-size:14px}
+</style></head>
+<body><main>
+<h1>やさしい日本語 通知メーカー</h1>
+<p class="lead">外国人社員に配る社内のお知らせを、やさしい日本語で作ります。入力したデータは外に送られません（このページの中だけで動きます）。</p>
+
+<div class="tabs sans"><button id="t1" class="on" onclick="tab(1)">テンプレートから作る</button><button id="t2" onclick="tab(2)">自分の文章をチェックする</button></div>
+
+<section id="p1">
+<div class="card sans">
+<label>お知らせの種類</label>
+<select id="kind" onchange="form()"></select>
+<div id="fields"></div>
+<button onclick="make()">作る</button>
+</div>
+<div class="card"><div id="out">ここにお知らせが出ます</div>
+<div class="sans"><button onclick="window.print()">印刷する</button><button class="ghost" onclick="copyPlain()">文字だけコピー（ふりがなは（）書き）</button></div></div>
+</section>
+
+<section id="p2" hidden>
+<div class="card sans">
+<label>チェックしたい文章（社内通知の下書きなど）</label>
+<textarea id="src">本日の健康診断は速やかに受診してください。各自、問診票を記入の上、持参願います。</textarea>
+<button onclick="check()">チェックする</button>
+</div>
+<div class="card"><div id="res" class="sans"></div></div>
+</section>
+
+<p class="muted sans">チェックは「よく出る難しい言い方」の一覧に当てはめているだけです。最後は必ず人の目で読んでください。</p>
+</main>
+<script>
+// {漢字|かんじ} はふりがな付きで表示する
+const T={
+ kenshin:{name:"健康診断",f:[["date","日にち","5月20日（水）"],["time","時間","9時から11時"],["place","場所","2階の会議室"],["bring","持ってくるもの","問診票"]],
+  body:"【{健康|けんこう}{診断|しんだん}のおしらせ】\n\n{健康|けんこう}{診断|しんだん}は　からだの　チェックです。\nみんな　かならず　うけてください。\n\nひ：{{date}}\nじかん：{{time}}\nばしょ：{{place}}\nもってくるもの：{{bring}}\n\nあさごはんは　たべないで　ください。\nわからないことは　{総務|そうむ}に　きいてください。"},
+ kunren:{name:"避難訓練",f:[["date","日にち","6月3日（水）"],["time","時間","14時"],["place","集まる場所","駐車場"]],
+  body:"【にげる　れんしゅうの　おしらせ】\n\n{火事|かじ}や　{地震|じしん}の　ときに　にげる　れんしゅうを　します。\n\nひ：{{date}}\nじかん：{{time}}\n\nベルが　なったら、しごとを　やめて　ください。\nあるいて　「{{place}}」に　あつまって　ください。\nはしらないで　ください。\nエレベーターは　つかわないで　ください。"},
+ kyuka:{name:"会社の休み",f:[["from","休みのはじめ","8月10日（月）"],["to","休みのおわり","8月16日（日）"],["back","つぎに来る日","8月17日（月）"]],
+  body:"【{会社|かいしゃ}の　やすみの　おしらせ】\n\n{{from}}から　{{to}}まで　{会社|かいしゃ}は　やすみです。\n{{back}}から　また　しごとです。\n\nやすみの　あいだに　こまったことが　あったら、\n{会社|かいしゃ}の　{電話|でんわ}は　つながりません。\nLINEで　{総務|そうむ}に　れんらくして　ください。"},
+ kyuryo:{name:"給料日の変更",f:[["month","何月の給料","12月"],["old","いつもの日","25日"],["new","かわった日","24日"]],
+  body:"【{給料|きゅうりょう}の　ひが　かわります】\n\n{{month}}の　{給料|きゅうりょう}は、いつもの　{{old}}では　ありません。\n{{new}}に　ぎんこうに　はいります。\n\nかわるのは　{{month}}だけです。\nわからないことは　{総務|そうむ}に　きいてください。"},
+ gomi:{name:"ゴミの出し方",f:[["burn","燃えるゴミの日","月よう日と木よう日"],["plastic","プラスチックの日","水よう日"],["time","出す時間","あさ8時まで"]],
+  body:"【ゴミの　だしかた】\n\nもえる　ゴミ：{{burn}}\nプラスチック：{{plastic}}\n\n{{time}}に　だしてください。\nきまった　ひ　いがいに　だすと、ちいきの　ひとが　こまります。\nわからないときは　{総務|そうむ}に　きいてください。"}
+};
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const kind=document.getElementById("kind");
+for(const k in T){const o=document.createElement("option");o.value=k;o.textContent=T[k].name;kind.appendChild(o)}
+function form(){const t=T[kind.value];document.getElementById("fields").innerHTML=t.f.map(([id,l,ex])=>`<label>${l}</label><input id="f_${id}" value="${esc(ex)}">`).join("")}
+let last="";
+function fill(){const t=T[kind.value];let s=t.body;for(const [id] of t.f){s=s.split("{{"+id+"}}").join(document.getElementById("f_"+id).value)}return s}
+function make(){last=fill();document.getElementById("out").innerHTML=esc(last).replace(/\{([^|{}]+)\|([^{}]+)\}/g,"<ruby>$1<rt>$2</rt></ruby>")}
+function copyPlain(){if(!last)make();navigator.clipboard.writeText(last.replace(/\{([^|{}]+)\|([^{}]+)\}/g,"$1（$2）")).then(()=>alert("コピーしました"))}
+function tab(n){p1.hidden=n!==1;p2.hidden=n!==2;t1.className=n===1?"on":"";t2.className=n===2?"on":""}
+// 難しい言い方 → やさしい言い方
+const W=[["速やかに","すぐに"],["至急","すぐに"],["直ちに","すぐに"],["本日","きょう"],["明日","あした"],["翌日","つぎの日"],["前日","まえの日"],["記入","書く"],["持参","もってくる"],["携帯","もってくる"],["提出","出す"],["受診","うける"],["実施","する"],["厳禁","ぜったいに　だめ"],["禁止","してはいけない"],["遵守","まもる"],["徹底","かならず　まもる"],["留意","気をつける"],["着用","つける・きる"],["施錠","かぎを　かける"],["消灯","でんきを　けす"],["欠勤","休む"],["早退","はやく　かえる"],["退勤","かえる"],["出勤","会社に　来る"],["各自","ひとりひとり"],["下記","下"],["上記","上"],["所定","きまった"],["該当","あてはまる"],["期限","しめきり"],["延期","ひを　かえる"],["中止","やめる"],["変更","かわる"],["支給","わたす"],["控除","ひく"],["喫煙","たばこを　すう"],["避難","にげる"],["の際","のとき"],["につき","なので"],["願います","してください"],["いたします","します"],["申し上げます","します"],["させていただ","します（『させていただく』は　むずかしい）"],["ご協力","てつだって　ください"],["の上","てから"]];
+function check(){
+ const s=document.getElementById("src").value;let html=esc(s);const hits=[];
+ for(const [a,b] of W){if(s.includes(a)){hits.push(`<div class="hit">「<mark>${a}</mark>」→「${b}」</div>`);html=html.split(a).join(`<mark>${a}</mark>`)}}
+ const long=s.split(/[。！？\n]/).filter(x=>x.trim().length>30);
+ const kanji=(s.match(/[一-龯]/g)||[]).length, all=s.replace(/\s/g,"").length||1, rate=Math.round(kanji/all*100);
+ let r=`<p style="font-size:18px;line-height:2.2">${html}</p><h2>かえたほうがいい言葉（${hits.length}）</h2>${hits.join("")||"<p>見つかりませんでした</p>"}`;
+ r+=`<h2>長い文（30字より長い）：${long.length}</h2>`+long.map(x=>`<div class="hit">・${esc(x)}</div>`).join("");
+ r+=`<h2>漢字の割合：${rate}%</h2><p class="${rate>25?"warn":""}">${rate>25?"漢字が多めです。ひらがなに開くか、ふりがなを付けてください。":"ちょうどいい量です。"}（めやす：20〜25%以下）</p>`;
+ document.getElementById("res").innerHTML=r}
+form();make();
+</script>
+</body></html>
